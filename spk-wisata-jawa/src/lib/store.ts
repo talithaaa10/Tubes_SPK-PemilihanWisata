@@ -1,39 +1,35 @@
 import { useSyncExternalStore } from "react";
-import { DEFAULT_STATE, STORAGE_VERSION } from "./data";
+import { DEFAULT_STATE } from "./data";
+import { STATE_STORAGE_KEY, isValidAppState } from "./state-validation";
 import type { Alternative, AppState, Criterion, Parameter } from "./types";
 
 /**
- * Penyimpanan sederhana berbasis localStorage (tanpa backend).
+ * Penyimpanan tersinkron cloud (Upstash Redis melalui /api/state) dengan cache localStorage:
  * - Server & render pertama memakai DEFAULT_STATE agar hidrasi konsisten.
- * - Setelah hidrasi, data tersimpan di browser dimuat otomatis.
+ * - Setelah hidrasi, data dimuat dari localStorage lalu disinkronkan dengan /api/state.
+ * - Jika Redis belum dikonfigurasi (persisted: false), otomatis fallback ke localStorage saja.
  */
-const KEY = "spk-wisata-jawa:state";
+const POLL_INTERVAL_MS = 8000;
 
 let state: AppState = DEFAULT_STATE;
 let loaded = false;
-const listeners = new Set<() => void>();
+let localVersion = 0;
+let pendingWrites = 0;
+let writeQueue: Promise<void> = Promise.resolve();
+let cloudEnabled: boolean | null = null;
+let pullInFlight = false;
+let syncCleanup: (() => void) | null = null;
 
-function isValid(x: unknown): x is AppState {
-  if (!x || typeof x !== "object") return false;
-  const s = x as Partial<AppState>;
-  return (
-    s.version === STORAGE_VERSION &&
-    Array.isArray(s.criteria) &&
-    s.criteria.length > 0 &&
-    Array.isArray(s.alternatives) &&
-    !!s.parameters &&
-    typeof s.parameters === "object"
-  );
-}
+const listeners = new Set<() => void>();
 
 function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(STATE_STORAGE_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
-      if (isValid(parsed)) state = parsed;
+      if (isValidAppState(parsed)) state = parsed;
     }
   } catch {
     /* data rusak / storage dinonaktifkan: pakai data awal */
@@ -42,7 +38,7 @@ function load() {
 
 function persist() {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(state));
+    window.localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(state));
   } catch {
     /* abaikan: mode privat / penuh */
   }
@@ -52,22 +48,115 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener);
+async function pullFromServer() {
+  if (typeof window === "undefined" || cloudEnabled === false || pullInFlight || pendingWrites > 0) {
+    return;
+  }
+  pullInFlight = true;
+  const versionAtStart = localVersion;
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as { state?: unknown; persisted?: boolean };
+    if (data.persisted === false) {
+      cloudEnabled = false;
+      return;
+    }
+    cloudEnabled = true;
+    if (pendingWrites === 0 && localVersion === versionAtStart && isValidAppState(data.state)) {
+      if (JSON.stringify(data.state) !== JSON.stringify(state)) {
+        state = data.state;
+        persist();
+        emit();
+      }
+    }
+  } catch {
+    /* gangguan jaringan: pertahankan state lokal */
+  } finally {
+    pullInFlight = false;
+  }
+}
+
+function pushToServer(next: AppState) {
+  if (typeof window === "undefined" || cloudEnabled === false) return;
+  pendingWrites += 1;
+  writeQueue = writeQueue
+    .then(async () => {
+      try {
+        const res = await fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(next),
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { persisted?: boolean };
+        if (data.persisted === false) cloudEnabled = false;
+        else if (data.persisted === true) cloudEnabled = true;
+      } catch {
+        /* gangguan jaringan: data tetap aman di localStorage */
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
+      }
+    })
+    .catch(() => {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+    });
+}
+
+function startSync() {
+  if (syncCleanup || typeof window === "undefined") return;
+
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== KEY) return;
+    if (e.key !== STATE_STORAGE_KEY) return;
     try {
       const parsed: unknown = e.newValue ? JSON.parse(e.newValue) : null;
-      state = isValid(parsed) ? parsed : DEFAULT_STATE;
+      state = isValidAppState(parsed) ? parsed : DEFAULT_STATE;
     } catch {
       state = DEFAULT_STATE;
     }
     emit();
   };
+
+  const onFocus = () => {
+    void pullFromServer();
+  };
+
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") {
+      void pullFromServer();
+    }
+  };
+
   window.addEventListener("storage", onStorage);
+  window.addEventListener("focus", onFocus);
+  document.addEventListener("visibilitychange", onVisibility);
+
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === "visible" && cloudEnabled === true) {
+      void pullFromServer();
+    }
+  }, POLL_INTERVAL_MS);
+
+  void pullFromServer();
+
+  syncCleanup = () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("focus", onFocus);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.clearInterval(timer);
+    syncCleanup = null;
+  };
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  startSync();
   return () => {
     listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
+    if (listeners.size === 0 && syncCleanup) {
+      syncCleanup();
+    }
   };
 }
 
@@ -86,9 +175,11 @@ export function useAppState() {
 
 function update(fn: (s: AppState) => AppState) {
   load();
+  localVersion += 1;
   state = fn(state);
   persist();
   emit();
+  pushToServer(state);
 }
 
 /** crypto.randomUUID hanya ada di HTTPS/localhost, jadi tidak dipakai agar aman dibuka dari HP via IP LAN */

@@ -1,5 +1,5 @@
 /**
- * Verifikasi mesin SMART terhadap file Excel (perhitungan-spk-smart-wisata-jawa.xlsx)
+ * Verifikasi mesin SMART terhadap file Excel (SPK-SMART.xlsx)
  * dan Tabel 12-13 pada dokumen. Jalankan:  npm run verify
  */
 import { DEFAULT_STATE } from "../src/lib/data";
@@ -7,12 +7,11 @@ import { computeSmart } from "../src/lib/smart";
 import type { Alternative } from "../src/lib/types";
 
 const expected: Record<string, { total: number; rank: number }> = {
-  A1: { total: 0.7976338729763388, rank: 1 },
-  A2: { total: 0.5030821917808219, rank: 4 },
-  A3: { total: 0.3789539227895392, rank: 5 },
-  A4: { total: 0.6955790784557908, rank: 2 },
-  A5: { total: 0.575, rank: 3 },
-  A6: { total: 0.16363636363636364, rank: 6 },
+  A1: { total: 0.8, rank: 2 },
+  A2: { total: 0.5923086124401914, rank: 3 },
+  A3: { total: 0.40226076555023926, rank: 4 },
+  A4: { total: 0.8505980861244019, rank: 1 },
+  A5: { total: 0.2, rank: 5 },
 };
 
 let failed = 0;
@@ -35,8 +34,8 @@ for (const r of res.results) {
   );
 }
 check(
-  "urutan ranking = A1, A4, A5, A2, A3, A6",
-  res.results.map((r) => r.alternative.code).join(",") === "A1,A4,A5,A2,A3,A6",
+  "urutan ranking = A4, A1, A2, A3, A5",
+  res.results.map((r) => r.alternative.code).join(",") === "A4,A1,A2,A3,A5",
 );
 
 // Bobot dikali konstanta tidak mengubah hasil (normalisasi)
@@ -51,7 +50,7 @@ const partial: Alternative = { id: "x", code: "A7", name: "Baru", province: "Ban
 const withPartial = computeSmart(criteria, [...alternatives, partial]);
 check(
   "alternatif tidak lengkap dikecualikan",
-  withPartial.incomplete.length === 1 && withPartial.results.length === 6 && near(withPartial.results[0].total, expected.A1.total),
+  withPartial.incomplete.length === 1 && withPartial.results.length === 5 && near(withPartial.results[0].total, expected.A4.total),
 );
 
 // Nilai sama (range = 0) tidak menghasilkan NaN
@@ -60,7 +59,7 @@ check("satu alternatif: tanpa NaN", single.results.length === 1 && Number.isFini
 
 // Nilai seri berbagi peringkat (seperti RANK() Excel)
 const twin = { ...alternatives[0], id: "twin", code: "A8", name: "Kembaran A1" };
-const tie = computeSmart(criteria, [alternatives[0], twin, alternatives[1]]);
+const tie = computeSmart(criteria, [alternatives[0], twin, alternatives[3]]);
 check("nilai seri berbagi peringkat", tie.results[0].rank === 1 && tie.results[1].rank === 1 && tie.results[2].rank === 3);
 
 // Total bobot 0 ditolak

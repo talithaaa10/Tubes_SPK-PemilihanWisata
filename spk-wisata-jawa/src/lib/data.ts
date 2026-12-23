@@ -1,6 +1,6 @@
 import type { AppState, Parameter } from "./types";
 
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
 
 const range = (
   id: string,
@@ -23,7 +23,7 @@ const scale = (
   description: string,
 ): Parameter => ({ id, label, value, description, from: null, to: null });
 
-/** Data awal: identik dengan file perhitungan-spk-smart-wisata-jawa.xlsx */
+/** Data awal: identik dengan file SPK-SMART.xlsx */
 export const DEFAULT_STATE: AppState = {
   version: STORAGE_VERSION,
   criteria: [
@@ -116,12 +116,11 @@ export const DEFAULT_STATE: AppState = {
     ],
   },
   alternatives: [
-    { id: "alt-a1", code: "A1", name: "Candi Borobudur", province: "Jawa Tengah", values: { C1: 50000, C2: 17, C3: 5, C4: 5, C5: 5 } },
-    { id: "alt-a2", code: "A2", name: "Gunung Bromo", province: "Jawa Timur", values: { C1: 54000, C2: 42, C3: 4, C4: 4, C5: 5 } },
-    { id: "alt-a3", code: "A3", name: "Kawah Putih Ciwidey", province: "Jawa Barat", values: { C1: 30000, C2: 46, C3: 3, C4: 4, C5: 4 } },
-    { id: "alt-a4", code: "A4", name: "Candi Prambanan", province: "DI Yogyakarta", values: { C1: 50000, C2: 18, C3: 5, C4: 5, C5: 4 } },
-    { id: "alt-a5", code: "A5", name: "Kota Tua Jakarta", province: "DKI Jakarta", values: { C1: 10000, C2: 7, C3: 4, C4: 3, C5: 4 } },
-    { id: "alt-a6", code: "A6", name: "Pantai Tanjung Lesung", province: "Banten", values: { C1: 40000, C2: 80, C3: 3, C4: 4, C5: 3 } },
+    { id: "alt-a1", code: "A1", name: "Candi Borobudur", province: "Jawa Tengah", values: { C1: 150000, C2: 19, C3: 5, C4: 5, C5: 5 } },
+    { id: "alt-a2", code: "A2", name: "Gunung Bromo", province: "Jawa Timur", values: { C1: 54000, C2: 48, C3: 4, C4: 4, C5: 5 } },
+    { id: "alt-a3", code: "A3", name: "Kawah Putih Ciwidey", province: "Jawa Barat", values: { C1: 63000, C2: 22, C3: 3, C4: 4, C5: 4 } },
+    { id: "alt-a4", code: "A4", name: "Candi Prambanan", province: "DI Yogyakarta", values: { C1: 65000, C2: 21, C3: 5, C4: 5, C5: 4 } },
+    { id: "alt-a5", code: "A5", name: "Pantai Tanjung Lesung", province: "Banten", values: { C1: 40000, C2: 95, C3: 3, C4: 4, C5: 3 } },
   ],
 };
 
