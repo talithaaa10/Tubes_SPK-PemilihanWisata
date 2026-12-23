@@ -22,19 +22,9 @@ const NAV: { href: string; label: string; short: string; icon: LucideIcon }[] = 
   { href: "/proses-spk", label: "Perhitungan SMART", short: "Proses", icon: Calculator },
 ];
 
-const PAGE_TITLES: Record<string, string> = {
-  "/dashboard": "Dashboard",
-  "/kriteria": "Data kriteria",
-  "/alternatif": "Data alternatif",
-  "/proses-spk": "Perhitungan SMART",
-};
-
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const currentTitle = [...NAV]
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? PAGE_TITLES["/dashboard"];
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -103,28 +93,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="lg:pl-60 print:pl-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line bg-white px-4 sm:px-6 lg:px-8 print:hidden">
-          <div className="flex min-w-0 items-center gap-3">
-            <LogoMark tile className="size-9 shrink-0 lg:hidden" />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-ink">{currentTitle}</p>
-              <p className="hidden text-xs text-ink-soft sm:block">Sistem Pendukung Keputusan · Metode SMART</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 lg:hidden">
-            <span className="max-w-32 truncate text-sm font-medium text-ink-soft">{DEMO_USER.name}</span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Keluar"
-              className="grid size-9 place-items-center rounded-lg text-ink-soft hover:bg-slate-100 hover:text-ink"
-            >
-              <LogOut className="size-[18px]" aria-hidden="true" />
-            </button>
-          </div>
-          <p className="hidden text-sm font-medium text-ink-soft lg:block">{DEMO_USER.name}</p>
-        </header>
-
         <main
           id="konten"
           className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8 print:max-w-none print:p-0"
@@ -135,9 +103,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <nav
         aria-label="Menu utama"
-        className="fixed inset-x-3 bottom-3 z-40 rounded-xl border border-line bg-white p-1.5 shadow-lg shadow-slate-900/10 sm:inset-x-auto sm:left-1/2 sm:w-[27rem] sm:-translate-x-1/2 lg:hidden print:hidden"
+        className="fixed inset-x-3 bottom-3 z-40 rounded-xl border border-line bg-white p-1.5 shadow-lg shadow-slate-900/10 sm:inset-x-auto sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2 lg:hidden print:hidden"
       >
-        <ul className="grid grid-cols-4 gap-1">
+        <ul className="grid grid-cols-5 gap-1">
           {NAV.map((item) => {
             const active = isActive(item.href);
             const Icon = item.icon;
@@ -157,6 +125,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               </li>
             );
           })}
+          <li>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800"
+            >
+              <LogOut className="size-[18px]" aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </li>
         </ul>
       </nav>
     </div>
