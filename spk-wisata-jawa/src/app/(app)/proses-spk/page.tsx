@@ -2,7 +2,7 @@
 
 import { ChevronDown, Printer, RefreshCw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { RankBadge } from "@/components/smart/ranking-list";
 import { ScoreBar } from "@/components/smart/score-bar";
 import { TypeBadge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import { fmtInt, fmtNum, fmtValue, fmtWeight } from "@/lib/format";
 import { codeNumber, computeSmart, type AltResult } from "@/lib/smart";
 import { useAppState } from "@/lib/store";
 import type { Criterion } from "@/lib/types";
+import { PrintReport } from "./print-report";
 
 const th = "px-3 py-3 text-right font-bold first:text-left";
 const td = "px-3 py-2.5 text-right tabular-nums first:text-left";
@@ -36,14 +37,14 @@ function ResultCard({
   const benefitCodes = criteria.filter((c) => c.type === "benefit").map((c) => c.code).join("+");
 
   return (
-    <article className="print-fit break-inside-avoid overflow-hidden rounded-xl border border-line bg-white">
+    <article className="overflow-hidden rounded-xl border border-line bg-white">
       <h3>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={panelId}
           onClick={onToggle}
-          className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-lilac-faint sm:gap-5 sm:px-6 print:pointer-events-none"
+          className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-lilac-faint sm:gap-5 sm:px-6"
         >
           <RankBadge rank={r.rank} />
           <span className="min-w-0 flex-1">
@@ -56,7 +57,7 @@ function ResultCard({
             <ScoreBar result={r} size="sm" />
           </span>
           <span className="shrink-0 font-display text-xl font-bold tabular-nums">{fmtNum(r.total)}</span>
-          <ChevronDown className={cn("size-5 shrink-0 transition-transform duration-300 print:hidden", open && "rotate-180")} aria-hidden="true" />
+          <ChevronDown className={cn("size-5 shrink-0 transition-transform duration-300", open && "rotate-180")} aria-hidden="true" />
         </button>
       </h3>
 
@@ -162,7 +163,7 @@ function ResultCard({
 
 function MatrixTable({ title, head, children }: { title: string; head: ReactNode; children: ReactNode }) {
   return (
-    <section className="print-fit break-inside-avoid">
+    <section>
       <h3 className="mb-2 font-display text-lg font-bold">{title}</h3>
       <div className="overflow-x-auto rounded-lg border border-line bg-white">
         <table className="w-full min-w-[34rem] border-collapse text-sm">
@@ -207,6 +208,12 @@ export default function ProsesSpkPage() {
     window.setTimeout(() => window.print(), 80);
   }
 
+  useEffect(() => {
+    const onBeforePrint = () => setPrintedAt(stamp());
+    window.addEventListener("beforeprint", onBeforePrint);
+    return () => window.removeEventListener("beforeprint", onBeforePrint);
+  }, []);
+
   const byCode = useMemo(
     () => [...smart.results].sort((a, b) => codeNumber(a.alternative.code) - codeNumber(b.alternative.code)),
     [smart.results],
@@ -217,31 +224,41 @@ export default function ProsesSpkPage() {
 
   return (
     <>
-      <div className="mb-4 hidden print:block">
-        <h1 className="font-display text-2xl font-bold">Laporan hasil SPK pemilihan destinasi wisata di Pulau Jawa</h1>
-        <p className="text-sm">Metode SMART{printedAt ? ` · dicetak ${printedAt}` : ""}</p>
-      </div>
-
-      <PageHeader
-        className="print:hidden"
-        title="Proses SPK"
-        description="Perhitungan dan perankingan metode SMART, langkah demi langkah. Hasil selalu mengikuti data terbaru."
-        actions={
-          <>
-            <Button
-              variant="accent"
-              onClick={recalc}
-              disabled={busy}
-              icon={<RefreshCw className={cn("size-4", busy && "animate-spin")} aria-hidden="true" />}
-            >
-              {busy ? "Menghitung" : "Hitung ulang"}
-            </Button>
-            <Button variant="secondary" onClick={print} icon={<Printer className="size-4" aria-hidden="true" />}>
-              Cetak hasil
-            </Button>
-          </>
-        }
+      <PrintReport
+        criteria={criteria}
+        smart={smart}
+        byCode={byCode}
+        costCodes={costCodes}
+        benefitCodes={benefitCodes}
+        hasZeroRange={hasZeroRange}
+        printedAt={printedAt}
       />
+
+      <div className="print:hidden">
+        <PageHeader
+          title="Proses SPK"
+          description="Perhitungan dan perankingan metode SMART, langkah demi langkah. Hasil selalu mengikuti data terbaru."
+          actions={
+            <>
+              <Button
+                variant="accent"
+                onClick={recalc}
+                disabled={busy}
+                icon={<RefreshCw className={cn("size-4", busy && "animate-spin")} aria-hidden="true" />}
+              >
+                {busy ? "Menghitung" : "Hitung ulang"}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={print}
+                disabled={Boolean(smart.error)}
+                icon={<Printer className="size-4" aria-hidden="true" />}
+              >
+                Cetak hasil
+              </Button>
+            </>
+          }
+        />
 
       <dl className="rounded-lg bg-lilac-soft px-4 py-4 text-[15px] leading-relaxed sm:px-5">
         <div className="sm:flex sm:gap-3">
@@ -258,7 +275,7 @@ export default function ProsesSpkPage() {
         </div>
       </dl>
 
-      <p className="mt-3 text-[13px] text-ink-soft print:hidden" aria-live="polite">
+      <p className="mt-3 text-[13px] text-ink-soft" aria-live="polite">
         {runAt ? `Terakhir dihitung ulang ${runAt}.` : "Tekan Hitung ulang untuk memeriksa ulang hasil dan mencatat waktunya."}
       </p>
 
@@ -281,7 +298,7 @@ export default function ProsesSpkPage() {
         </div>
       ) : (
         <>
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <Segmented
               label="Tampilan hasil"
               value={view}
@@ -424,6 +441,7 @@ export default function ProsesSpkPage() {
           )}
         </>
       )}
+      </div>
     </>
   );
 }
