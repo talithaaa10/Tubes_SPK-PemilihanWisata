@@ -12,6 +12,13 @@ interface PrintReportProps {
   printedAt: string | null;
 }
 
+function formatIdList(items: string[]): string {
+  if (items.length === 0) return "";
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} dan ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, dan ${items[items.length - 1]}`;
+}
+
 export function PrintReport({
   criteria,
   smart,
@@ -23,6 +30,25 @@ export function PrintReport({
 }: PrintReportProps) {
   const costHeader = costCodes ? `Cost (${costCodes})` : "Cost";
   const benefitHeader = benefitCodes ? `Benefit (${benefitCodes})` : "Benefit";
+
+  const winners = !smart.error ? smart.results.filter((r) => r.rank === 1) : [];
+  const top = winners[0];
+  const others = !smart.error ? smart.results.filter((r) => r.rank > 1) : [];
+  const runnerUp = others[0];
+  const third = others[1];
+  const lowest = others.length > 0 ? others[others.length - 1] : null;
+  const topDrivers =
+    top && winners.length === 1
+      ? top.cells
+          .map((cell, i) => ({ cell, criterion: criteria[i] }))
+          .filter(({ cell, criterion }) => criterion && cell.weighted > 0)
+          .sort((a, b) => b.cell.weighted - a.cell.weighted)
+          .slice(0, 3)
+          .map(
+            ({ cell, criterion }) =>
+              `${criterion.name} (nilai ${fmtValue(criterion, cell.value)}; terbobot ${fmtNum(cell.weighted)})`,
+          )
+      : [];
 
   return (
     <div className="print-report hidden print:block">
@@ -213,6 +239,57 @@ export function PrintReport({
               </tbody>
             </table>
           </section>
+
+          {top && (
+            <section className="print-section">
+              <h2>Kesimpulan</h2>
+              <div className="print-conclusion">
+                {winners.length === 1 ? (
+                  <p>
+                    Berdasarkan hasil perhitungan metode SMART terhadap {smart.results.length} alternatif destinasi wisata menggunakan {criteria.length} kriteria, alternatif yang terpilih sebagai rekomendasi utama adalah{" "}
+                    <strong>
+                      {top.alternative.name} ({top.alternative.code})
+                    </strong>{" "}
+                    dari Provinsi {top.alternative.province} pada peringkat 1 dengan nilai akhir tertinggi sebesar{" "}
+                    <strong>{fmtNum(top.total)}</strong> (kontribusi cost {fmtNum(top.cost)} dan benefit {fmtNum(top.benefit)}).
+                  </p>
+                ) : (
+                  <p>
+                    Berdasarkan hasil perhitungan metode SMART terhadap {smart.results.length} alternatif destinasi wisata menggunakan {criteria.length} kriteria, terdapat {winners.length} alternatif yang terpilih bersama pada peringkat 1 dengan nilai akhir tertinggi sebesar{" "}
+                    <strong>{fmtNum(top.total)}</strong>, yaitu{" "}
+                    <strong>
+                      {formatIdList(winners.map((w) => `${w.alternative.name} (${w.alternative.code}, ${w.alternative.province})`))}
+                    </strong>
+                    .
+                  </p>
+                )}
+
+                {winners.length === 1 && topDrivers.length > 0 && (
+                  <p>
+                    Keunggulan {top.alternative.name} terutama didukung oleh {formatIdList(topDrivers)}.
+                  </p>
+                )}
+
+                {runnerUp && (
+                  <p>
+                    {others.length === 1 ? (
+                      <>
+                        Sebagai pembanding, peringkat berikutnya sekaligus nilai terendah ditempati oleh {runnerUp.alternative.name} ({runnerUp.alternative.code}) dengan nilai {fmtNum(runnerUp.total)} (selisih {fmtNum(top.total - runnerUp.total)} dari peringkat pertama).
+                      </>
+                    ) : others.length === 2 && lowest ? (
+                      <>
+                        Sebagai pembanding, peringkat berikutnya ditempati oleh {runnerUp.alternative.name} ({runnerUp.alternative.code}) dengan nilai {fmtNum(runnerUp.total)} (selisih {fmtNum(top.total - runnerUp.total)} dari peringkat pertama), sedangkan nilai terendah diperoleh {lowest.alternative.name} ({lowest.alternative.code}) sebesar {fmtNum(lowest.total)}.
+                      </>
+                    ) : third && lowest ? (
+                      <>
+                        Sebagai pembanding, peringkat berikutnya ditempati oleh {runnerUp.alternative.name} ({runnerUp.alternative.code}) dengan nilai {fmtNum(runnerUp.total)} (selisih {fmtNum(top.total - runnerUp.total)} dari peringkat pertama) dan {third.alternative.name} ({third.alternative.code}) dengan nilai {fmtNum(third.total)}, sedangkan nilai terendah diperoleh {lowest.alternative.name} ({lowest.alternative.code}) sebesar {fmtNum(lowest.total)}.
+                      </>
+                    ) : null}
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
 
           {(smart.incomplete.length > 0 || hasZeroRange) && (
             <div className="print-notes">

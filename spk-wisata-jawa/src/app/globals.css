@@ -167,6 +167,20 @@
     background: #f8fafc;
     font-weight: 700;
   }
+  .print-report .print-conclusion {
+    border: 1px solid #334155;
+    background: #f8fafc;
+    padding: 8px 10px;
+    font-size: 9.2pt;
+    line-height: 1.45;
+    text-align: justify;
+  }
+  .print-report .print-conclusion p {
+    margin: 0;
+  }
+  .print-report .print-conclusion p + p {
+    margin-top: 5px;
+  }
   .print-report .print-notes {
     margin-top: 10px;
     font-size: 8.5pt;
